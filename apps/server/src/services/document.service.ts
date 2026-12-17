@@ -28,7 +28,7 @@ export type DocumentInfoError = { type: "banca_not_found" } | { type: "database_
 /** Variante de BancaInfoForDocument com usuários projetados (sem passwordHash). */
 export type BancaInfoSanitized = Omit<BancaInfoForDocument, "orientador" | "curso" | "membros"> & {
   orientador: PublicUser
-  curso: Omit<NonNullable<BancaInfoForDocument["curso"]>, "coordenador"> & { coordenador: PublicUser | null } | null
+  curso: Omit<BancaInfoForDocument["curso"], "coordenador"> & { coordenador: PublicUser | null }
   membros: Array<Omit<BancaInfoForDocument["membros"][number], "usuario"> & { usuario: PublicUser }>
 }
 
@@ -93,9 +93,10 @@ export const getBancaInfoForDocument = async (
     const sanitized: BancaInfoSanitized = {
       ...bancaInfo,
       orientador: toPublicUser(bancaInfo.orientador),
-      curso: bancaInfo.curso
-        ? { ...bancaInfo.curso, coordenador: bancaInfo.curso.coordenador ? toPublicUser(bancaInfo.curso.coordenador) : null }
-        : bancaInfo.curso,
+      curso: {
+        ...bancaInfo.curso,
+        coordenador: bancaInfo.curso.coordenador ? toPublicUser(bancaInfo.curso.coordenador) : null,
+      },
       membros: bancaInfo.membros.map((membro) => ({
         ...membro,
         usuario: toPublicUser(membro.usuario),

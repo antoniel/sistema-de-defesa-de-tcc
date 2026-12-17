@@ -48,7 +48,7 @@ test.describe("Admin — usuários", () => {
     await expect(asAdmin.getByText(E2E_ACCOUNTS.freeStudent.nome)).toBeVisible()
   })
 
-  test("no celular, as ações ficam visíveis sem rolar e o admin muda a função", async ({ asAdmin, factory }) => {
+  test("no celular, as ações ficam visíveis sem rolar para o lado e o admin muda a função", async ({ asAdmin, factory }) => {
     const aluno = await factory.createStudent()
     await asAdmin.setViewportSize({ width: 390, height: 664 })
     await visit(asAdmin, "/admin/users")
@@ -56,7 +56,11 @@ test.describe("Admin — usuários", () => {
 
     const linha = asAdmin.getByRole("row", { name: new RegExp(aluno.email, "i") })
     const acoes = linha.getByRole("button", { name: "Abrir menu" })
-    /* Antes de clicar: o Playwright rolaria a tabela sozinho e esconderia a regressão. */
+    /*
+     * Rola só a página, na vertical: a altura do conteúdo acima muda com as fontes do sistema.
+     * `scrollIntoViewIfNeeded` e `click` também rolariam a tabela para o lado e esconderiam a regressão.
+     */
+    await acoes.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight / 2))
     await expect(acoes).toBeInViewport({ ratio: 1 })
 
     await expect(linha).toContainText("Aluno")
