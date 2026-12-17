@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useUser } from "@/services/useUser"
 import { zodResolver } from "@hookform/resolvers/zod"
 import type { SelectUser } from "@tcc/server"
@@ -127,31 +128,36 @@ export default function AdminUsersIndexPage() {
         <p className="text-muted-foreground">Visualize e gerencie todos os usuários do sistema.</p>
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
+      <div className="mb-6 flex flex-col justify-between gap-3 md:flex-row md:items-center md:gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Buscar por nome, email ou matrícula..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="[&>input]:h-11 [&>input]:pl-10 lg:[&>input]:h-9"
           />
         </div>
-        <Button onClick={() => navigate("/admin/teacher-invitations")} variant="outline">
+        <Button
+          onClick={() => navigate("/admin/teacher-invitations")}
+          variant="outline"
+          className="h-11 lg:h-9"
+        >
           <UserPlus className="h-4 w-4 mr-2" />
           Convites para Professores
         </Button>
-        <Button onClick={() => navigate("/admin/cursos")} variant="outline">
+        <Button onClick={() => navigate("/admin/cursos")} variant="outline" className="h-11 lg:h-9">
           Gerenciar Cursos
         </Button>
       </div>
 
       <Tabs defaultValue="all" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="all">Todos ({filteredUsers.length})</TabsTrigger>
-          <TabsTrigger value="ADMIN">Administrador ({getUsersByRole("ADMIN").length})</TabsTrigger>
-          <TabsTrigger value="TEACHER">Professor ({getUsersByRole("TEACHER").length})</TabsTrigger>
-          <TabsTrigger value="STUDENT">Aluno ({getUsersByRole("STUDENT").length})</TabsTrigger>
+        {/* Quatro rótulos com contagem não cabem em uma linha no celular. */}
+        <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4">
+          <TabsTrigger className="h-10 px-1 md:h-7 md:px-3" value="all">Todos ({filteredUsers.length})</TabsTrigger>
+          <TabsTrigger className="h-10 px-1 md:h-7 md:px-3" value="ADMIN">Administrador ({getUsersByRole("ADMIN").length})</TabsTrigger>
+          <TabsTrigger className="h-10 px-1 md:h-7 md:px-3" value="TEACHER">Professor ({getUsersByRole("TEACHER").length})</TabsTrigger>
+          <TabsTrigger className="h-10 px-1 md:h-7 md:px-3" value="STUDENT">Aluno ({getUsersByRole("STUDENT").length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-6">
@@ -211,6 +217,29 @@ type UserType = Omit<SelectUser, "createdAt" | "updatedAt" | "passwordHash"> & {
   updatedAt: string
 }
 
+function RoleBadge({ role }: { role: UserType["role"] }) {
+  return (
+    <Badge variant="outline">
+      {match(role)
+        .with("TEACHER", () => "Professor")
+        .with("STUDENT", () => "Aluno")
+        .with("ADMIN", () => "Administrador")
+        .otherwise(() => role)}
+    </Badge>
+  )
+}
+
+/** Colunas que não cabem em telas estreitas, empilhadas sob o nome. */
+function CompactUserInfo({ user }: { user: UserType }) {
+  return (
+    <div className="mt-1 space-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+      <p className="[overflow-wrap:anywhere]">{user.email}</p>
+      <p>Matrícula: {user.matricula}</p>
+      <RoleBadge role={user.role} />
+    </div>
+  )
+}
+
 function UserTable({
   users,
   searchQuery,
@@ -232,9 +261,9 @@ function UserTable({
         <TableHeader>
           <TableRow>
             <TableHead>Nome</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Matrícula</TableHead>
-            <TableHead>Função</TableHead>
+            <TableHead className="hidden lg:table-cell">Email</TableHead>
+            <TableHead className="hidden lg:table-cell">Matrícula</TableHead>
+            <TableHead className="hidden lg:table-cell">Função</TableHead>
             <TableHead className="w-[80px]">Ações</TableHead>
           </TableRow>
         </TableHeader>
@@ -246,22 +275,19 @@ function UserTable({
                 className={onViewUser ? "cursor-pointer hover:bg-muted/50" : undefined}
                 onClick={onViewUser ? () => onViewUser(user) : undefined}
               >
-                <TableCell className="font-medium">{user.nome}</TableCell>
-                <TableCell>{user.email}</TableCell>
-                <TableCell>{user.matricula}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">
-                    {match(user.role)
-                      .with("TEACHER", () => "Professor")
-                      .with("STUDENT", () => "Aluno")
-                      .with("ADMIN", () => "Administrador")
-                      .otherwise(() => user.role)}
-                  </Badge>
+                <TableCell className="font-medium">
+                  <span className="[overflow-wrap:anywhere]">{user.nome}</span>
+                  <CompactUserInfo user={user} />
+                </TableCell>
+                <TableCell className="hidden lg:table-cell">{user.email}</TableCell>
+                <TableCell className="hidden lg:table-cell">{user.matricula}</TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <RoleBadge role={user.role} />
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
+                      <Button variant="ghost" className="h-11 w-11 p-0 lg:h-8 lg:w-8">
                         <span className="sr-only">Abrir menu</span>
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
@@ -269,14 +295,16 @@ function UserTable({
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Ações</DropdownMenuLabel>
                       {onViewUser && (
-                        <DropdownMenuItem onClick={() => onViewUser(user)}>
+                        <DropdownMenuItem className="min-h-11 lg:min-h-0" onClick={() => onViewUser(user)}>
                           <Eye className="mr-2 h-4 w-4" />
                           Ver detalhes
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuItem onClick={() => onEditUser(user)}>Editar</DropdownMenuItem>
+                      <DropdownMenuItem className="min-h-11 lg:min-h-0" onClick={() => onEditUser(user)}>
+                        Editar
+                      </DropdownMenuItem>
                       <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
+                        className="min-h-11 text-destructive focus:text-destructive lg:min-h-0"
                         disabled={user.id === currentUserId}
                         onClick={() => onDeleteUser(user)}
                       >
@@ -324,6 +352,7 @@ function EditUserDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const updateUserMutation = useUpdateUser()
+  const isMobile = useIsMobile()
 
   const form = useForm<UpdateUserFormData>({
     resolver: zodResolver(updateUserSchema),
@@ -368,7 +397,15 @@ function EditUserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent
+        className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg sm:max-w-[600px]"
+        onOpenAutoFocus={(event) => {
+          if (!isMobile) return
+          /* Focar o campo Nome abriria o teclado do celular sobre o campo Função. */
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Editar Usuário</DialogTitle>
           <DialogDescription>
@@ -428,7 +465,7 @@ function EditUserDialog({
                   <FormLabel>Função</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 md:h-9">
                         <SelectValue placeholder="Selecione a função" />
                       </SelectTrigger>
                     </FormControl>
@@ -443,11 +480,11 @@ function EditUserDialog({
               )}
             />
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={handleCancel}>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" className="h-11 md:h-9" onClick={handleCancel}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={updateUserMutation.isPending}>
+              <Button type="submit" className="h-11 md:h-9" disabled={updateUserMutation.isPending}>
                 {updateUserMutation.isPending ? "Salvando..." : "Salvar"}
               </Button>
             </DialogFooter>

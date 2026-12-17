@@ -18,6 +18,25 @@ export const Users = pgTable("usuario", {
 export type InsertUser = typeof Users.$inferInsert
 export type SelectUser = typeof Users.$inferSelect
 
+/**
+ * Imagem da assinatura de cada pessoa (uma por usuário, opcional).
+ *
+ * ⚠️ Fica FORA de `usuario` de propósito: várias queries relacionais usam
+ * `usuario: true` e devolvem a linha inteira. Não crie relação Drizzle com `Users`
+ * nem devolva `imageBase64` por um id vindo da requisição — só pelo `sub` do JWT.
+ * ADMIN pode gravar a de outra pessoa, mas não a lê de volta.
+ */
+export const userSignatures = pgTable("usuario_assinatura", {
+  userId: integer("id_usuario")
+    .primaryKey()
+    .references(() => Users.id, { onDelete: "cascade" }),
+  mimeType: text("mime_type").notNull(), // image/png ou image/jpeg
+  imageBase64: text("image_base64").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+})
+export type InsertUserSignature = typeof userSignatures.$inferInsert
+export type SelectUserSignature = typeof userSignatures.$inferSelect
+
 export const Cursos = pgTable("cursos", {
   id: serial("id").primaryKey(),
   nome: text("nome").notNull(),

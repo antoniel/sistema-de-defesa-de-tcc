@@ -1,6 +1,6 @@
 import { E2E_ACCOUNTS, E2E_BANCAS, E2E_CURSOS } from "@tcc/tests"
 import { expect, test } from "./fixtures/test"
-import { searchBancas, visit } from "./support/navigation"
+import { expectNoHorizontalScroll, searchBancas, visit } from "./support/navigation"
 
 /**
  * Lista de defesas: busca, paginação e ordenação.
@@ -164,11 +164,72 @@ test.describe("Lista de defesas", () => {
     await expect(linhas.first()).toContainText(`${prefixo} ZZZ`)
   })
 
+  test("a coluna Local mostra Link com botão de copiar", async ({ page, context, factory, unique }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    const banca = await factory.createBanca({
+      alunoId: (await factory.createStudent()).id,
+      orientadorId: E2E_ACCOUNTS.teacher.id,
+      tituloTrabalho: `Local link ${unique}`,
+    })
+
+    await visit(page, "/")
+    await searchBancas(page, banca.tituloTrabalho)
+
+    const tabela = page.getByTestId("table-upcoming")
+    await expect(tabela.getByRole("columnheader", { name: "Local" })).toBeVisible()
+    await expect(tabela.getByRole("columnheader", { name: "Virtual" })).toHaveCount(0)
+
+    const linhas = linhasDaTabela(page, "table-upcoming")
+    await expect(linhas).toHaveCount(1)
+    await expect(linhas.getByRole("link", { name: "Link", exact: true })).toHaveAttribute(
+      "href",
+      "https://meet.google.com/e2e-fixture",
+    )
+    await expect(linhas).not.toContainText("https://")
+
+    await linhas.getByRole("button", { name: "Copiar link" }).click()
+    await expect(page.getByText("Copiado!", { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://meet.google.com/e2e-fixture")
+    /* Copiar não pode disparar a navegação da linha. */
+    await expect(page).not.toHaveURL(/\/banca\//)
+  })
+
+  test("no celular, o link e os dados cabem na tela e a ordenação continua disponível", async ({
+    asAdmin,
+    factory,
+    unique,
+  }) => {
+    const prefixo = `Mobile E2E ${unique}`
+    for (const [sufixo, autor] of [["um", "Zeca Exemplo"], ["dois", "Ana Exemplo"]]) {
+      await factory.createBanca({
+        alunoId: (await factory.createStudent()).id,
+        orientadorId: E2E_ACCOUNTS.teacher.id,
+        tituloTrabalho: `${prefixo} ${sufixo}`,
+        autor,
+      })
+    }
+    await asAdmin.setViewportSize({ width: 320, height: 568 })
+    await visit(asAdmin, "/")
+    await searchBancas(asAdmin, prefixo)
+
+    const linhas = linhasDaTabela(asAdmin, "table-upcoming")
+    await expect(linhas).toHaveCount(2)
+    await expectNoHorizontalScroll(asAdmin)
+    await expect(linhas.first().getByRole("button", { name: "Copiar link" })).toBeVisible()
+
+    /* "Discente" não tem cabeçalho visível no celular: ordena pelo seletor. */
+    await asAdmin.getByRole("combobox", { name: "Ordenar por" }).click()
+    await asAdmin.getByRole("option", { name: "Discente" }).click()
+    await expect(linhas.first()).toContainText("Ana Exemplo")
+    await asAdmin.getByRole("button", { name: "Mudar para ordem decrescente" }).click()
+    await expect(linhas.first()).toContainText("Zeca Exemplo")
+  })
+
   test("o admin tem o atalho de cadastro e o filtro de curso", async ({ asAdmin }) => {
     await visit(asAdmin, "/")
 
     await expect(asAdmin.getByRole("button", { name: "Cadastrar Defesa de TCC" })).toBeVisible()
     await expect(asAdmin.getByRole("tab", { name: "Minhas defesas" })).toBeVisible()
-    await expect(asAdmin.getByText(E2E_CURSOS.bcc.sigla).first()).toBeVisible()
+    await expect(asAdmin.getByRole("cell", { name: E2E_CURSOS.bcc.sigla, exact: true }).first()).toBeVisible()
   })
 })

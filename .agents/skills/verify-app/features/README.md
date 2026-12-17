@@ -13,5 +13,7 @@ Procedimento compartilhado de execução: [../procedure.md](../procedure.md).
 
 ## Features
 
-Nenhma feature mapeada ainda. Crie `features/<feature>.md` no primeiro trabalho de
-verificação sobre a feature (formato: `references/feature-map.md`), e liste-a aqui.
+- [Assinatura no Formulário de Avaliação](assinatura.md): `/profile` e `/banca/:id/documentos`.
+
+Crie `features/<feature>.md` no primeiro trabalho de verificação de outra feature
+(formato: `references/feature-map.md`) e liste-a aqui.

@@ -3,10 +3,11 @@ import { BancaHeader } from "@/components/layout/BancaHeader"
 import { BancaNavigation } from "@/components/layout/BancaNavigation"
 import { Header } from "@/components/layout/Header"
 import { PDFGenerator } from "@/components/pdf/pdf-generator"
+import { SignatureOption } from "@/components/pdf/SignatureOption"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useBanca } from "@/hooks"
+import { useBanca, useOwnSignature } from "@/hooks"
 import { fileAvaliadores, useBancaDocumentInfo } from "@/hooks/documento.hooks"
 import { useToast } from "@/hooks/use-toast"
 import { useSendCeagDeclarationsMutation } from "@/services/authService"
@@ -14,7 +15,7 @@ import { useUser } from "@/services/useUser"
 import { pdf } from "@react-pdf/renderer"
 import { DeclaracaoOrientacaoPDF, DeclaracaoParticipacaoPDF, FormularioAvaliacaoPDF } from "@tcc/pdf-components"
 import { ArrowLeft, Download, Eye, FileText, Mail } from "lucide-react"
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import type { Route } from "./+types/banca.$id_.documentos"
 
@@ -28,6 +29,7 @@ export default function BancaDocumentosPage() {
   const [previewType, setPreviewType] = useState<string | null>(null)
   const [selectedParticipant, setSelectedParticipant] = useState<number | null>(null)
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false)
+  const [shouldInsertSignature, setShouldInsertSignature] = useState(false)
 
   const sendCeagMutation = useSendCeagDeclarationsMutation()
 
@@ -51,12 +53,24 @@ export default function BancaDocumentosPage() {
   const eligibleParticipants = fileAvaliadores(bancaInfo?.membros) || []
   const coorientador = bancaInfo?.membros.find((m) => m.role === "coorientador")
 
+  const isEvaluator = !!bancaInfo?.membros.some((m) => m.role !== "aluno" && m.usuario.id === user?.id)
+  const { data: savedSignature } = useOwnSignature({ enabled: isEvaluator })
+  const ownSignature = user && savedSignature ? { usuarioId: user.id, imagem: savedSignature.imagem } : undefined
+
+  /* Outra conta pode entrar sem recarregar a página: o preview traz a assinatura da anterior. */
+  useEffect(() => {
+    setShouldInsertSignature(false)
+    setPreviewUrl(null)
+    setPreviewType(null)
+  }, [user?.id])
+
   const isLoading = bancaQuery.isLoading || userQuery.isLoading || !userQuery.isAuthReady
   const error = bancaQuery.error || userQuery.error
 
   const generatePreview = async (
     type: "ata" | "participacao" | "orientacao" | "coorientacao",
     membroId?: number,
+    insertSignature = shouldInsertSignature,
   ) => {
     if (!bancaInfo) return
 
@@ -66,7 +80,9 @@ export default function BancaDocumentosPage() {
 
       switch (type) {
         case "ata":
-          pdfComponent = <FormularioAvaliacaoPDF bancaInfo={bancaInfo} />
+          pdfComponent = (
+            <FormularioAvaliacaoPDF bancaInfo={bancaInfo} assinatura={insertSignature ? ownSignature : undefined} />
+          )
           docName = "Formulário de Avaliação"
           break
         case "participacao":
@@ -109,6 +125,12 @@ export default function BancaDocumentosPage() {
     } catch (error) {
       console.error("Erro ao gerar preview:", error)
     }
+  }
+
+  const handleInsertSignatureChange = (checked: boolean) => {
+    setShouldInsertSignature(checked)
+    /* Sem isto, o preview aberto mostraria um documento diferente do que será baixado. */
+    if (previewType === "Formulário de Avaliação") generatePreview("ata", undefined, checked)
   }
 
   const handleSendCeagEmail = async (emailData: CeagEmailData) => {
@@ -213,6 +235,9 @@ export default function BancaDocumentosPage() {
                   <p className="text-sm text-muted-foreground mb-3">
                     Formulário oficial para avaliação do trabalho de conclusão de curso.
                   </p>
+                  {isEvaluator && (
+                    <SignatureOption checked={shouldInsertSignature} onCheckedChange={handleInsertSignatureChange} />
+                  )}
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
@@ -230,7 +255,12 @@ export default function BancaDocumentosPage() {
                         if (!bancaInfo) return
 
                         try {
-                          const pdfComponent = <FormularioAvaliacaoPDF bancaInfo={bancaInfo} />
+                          const pdfComponent = (
+                            <FormularioAvaliacaoPDF
+                              bancaInfo={bancaInfo}
+                              assinatura={shouldInsertSignature ? ownSignature : undefined}
+                            />
+                          )
                           const blob = await pdf(pdfComponent).toBlob()
                           const url = URL.createObjectURL(blob)
                           const link = document.createElement("a")

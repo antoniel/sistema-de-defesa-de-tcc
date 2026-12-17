@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { AdminSignatureCard } from "@/components/users/AdminSignatureCard"
 import { useUserAssociations, useUserById } from "@/hooks"
 import { ArrowLeft, GraduationCap, Hash, Mail, School, User } from "lucide-react"
 import { useNavigate, useParams } from "react-router"
@@ -151,6 +152,8 @@ export default function AdminUserDetailPage() {
             </div>
           </CardContent>
         </Card>
+
+        {user.role !== "STUDENT" && <AdminSignatureCard key={user.id} userId={user.id} />}
 
         <Card>
           <CardHeader>

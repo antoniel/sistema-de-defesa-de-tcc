@@ -50,6 +50,8 @@ interface E2EFixtures {
   asTeacher2: Page
   /** Página já autenticada como STUDENT (aluno sem banca). */
   asStudent: Page
+  /** Abre uma página autenticada como um usuário criado pela `factory`. */
+  openAs: (user: Pick<CreatedUser, "email" | "password">) => Promise<Page>
   /** Helpers de criação de dados. */
   factory: Factory
 }
@@ -199,6 +201,18 @@ export const test = base.extend<E2EFixtures>({
     await use(exposed)
   },
 
+  openAs: async ({ api, browser }, use) => {
+    const pages: Page[] = []
+    await use(async ({ email, password }) => {
+      const res = await api.post("/auth/login", { data: { email, password } })
+      expect(res.ok(), `login de ${email} falhou`).toBeTruthy()
+      const page = await newPageWithToken(browser, ((await res.json()) as { token: string }).token)
+      pages.push(page)
+      return page
+    })
+    await Promise.all(pages.map((page) => page.context().close()))
+  },
+
   asAdmin: async ({ browser, factory }, use) => {
     await useWithToken(browser, await factory.login("admin"), use)
   },
@@ -213,18 +227,22 @@ export const test = base.extend<E2EFixtures>({
   },
 })
 
-async function useWithToken(browser: Browser, token: string, use: (page: Page) => Promise<void>) {
+async function newPageWithToken(browser: Browser, token: string) {
   const context = await browser.newContext({
     storageState: {
       cookies: [],
       origins: [{ origin: WEB_URL, localStorage: [{ name: TOKEN_KEY, value: token }] }],
     },
   })
-  const page = await context.newPage()
+  return context.newPage()
+}
+
+async function useWithToken(browser: Browser, token: string, use: (page: Page) => Promise<void>) {
+  const page = await newPageWithToken(browser, token)
   try {
     await use(page)
   } finally {
-    await context.close()
+    await page.context().close()
   }
 }
 
