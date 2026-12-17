@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { SignatureCard } from "@/components/users/SignatureCard"
 import { useToast } from "@/hooks/use-toast"
 import { rpcReturn } from "@/lib/utils"
 import apiClient from "@/services/apiClient"
@@ -251,6 +252,8 @@ export default function ProfilePage() {
                 </p>
               </CardFooter>
             </Card>
+
+            {user.role !== "STUDENT" && <SignatureCard />}
           </TabsContent>
 
           <TabsContent value="security">

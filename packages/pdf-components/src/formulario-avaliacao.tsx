@@ -1,5 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
 import React from "react"
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -8,13 +8,15 @@ let a = React as any
 
 interface FormularioAvaliacaoPDFProps {
   bancaInfo: DocumentInfo
+  /** Assinatura de quem gera o documento. Só entra nas linhas em que a pessoa é avaliadora. */
+  assinatura?: { usuarioId: number; imagem: string }
 }
 
 export const fileAvaliadores = (membros: DocumentInfo["membros"] | undefined) => {
   return membros?.filter((m) => m.role !== "aluno" && m.role !== "orientador")
 }
 
-export function FormularioAvaliacaoPDF({ bancaInfo }: FormularioAvaliacaoPDFProps) {
+export function FormularioAvaliacaoPDF({ bancaInfo, assinatura }: FormularioAvaliacaoPDFProps) {
   const defenseDate = new Date(bancaInfo.dataRealizacao).toLocaleDateString("pt-BR")
   const orientador = bancaInfo.membros.find((m) => m.role === "orientador")
   const coorientador = bancaInfo.membros.find((m) => m.role === "coorientador")
@@ -105,7 +107,14 @@ export function FormularioAvaliacaoPDF({ bancaInfo }: FormularioAvaliacaoPDFProp
               <View key={index} style={styles.evaluationRow}>
                 <Text style={styles.evaluatorCell}>Avaliador {index + 1}</Text>
                 <Text style={styles.gradeCell}>{avaliador.nota || ""}</Text>
-                <Text style={styles.signatureCell}></Text>
+                {assinatura?.usuarioId === avaliador.usuario.id ? (
+                  <View style={styles.signatureImageCell}>
+                    {/* Sem cache: a biblioteca manteria a assinatura na memória da página. */}
+                    <Image src={assinatura.imagem} cache={false} style={styles.signatureImage} />
+                  </View>
+                ) : (
+                  <Text style={styles.signatureCell}></Text>
+                )}
               </View>
             ))}
 
@@ -293,6 +302,16 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 5,
     fontSize: 11,
+  },
+  signatureImageCell: {
+    flex: 1,
+    paddingVertical: 2,
+    paddingHorizontal: 5,
+  },
+  /* Menor que a linha de duas alturas de texto: inserir a imagem não muda o layout. */
+  signatureImage: {
+    height: 30,
+    objectFit: "contain",
   },
   observationsLabel: {
     fontWeight: "bold",

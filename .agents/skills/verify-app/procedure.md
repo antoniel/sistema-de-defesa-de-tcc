@@ -25,8 +25,8 @@ design (`apps/web/playwright.config.ts`):
 - **Health:** `GET http://localhost:9100/__test__/health`. Web em `http://localhost:5273`.
 - **Portas são exclusivas** (9100/5273): se estiverem ocupadas, falhe — não reutilize o processo
   de outro contexto.
-- **Dados de teste:** fixtures em `packages/tests/src/fixtures/` (`teacher@test.com`,
-  `student@test.com`, `admin@test.com`, senha `Password123!`). As specs E2E (`apps/web/tests/`)
+- **Dados de teste:** fixtures em `packages/tests/src/fixtures/` (`E2E_ACCOUNTS`: `admin@e2e.local`,
+  `teacher@e2e.local`, `student.free@e2e.local`, senha `senha-e2e-123`). As specs E2E (`apps/web/tests/`)
   criam os próprios dados com identificadores únicos e rodam em paralelo — replicar esse padrão
   em verificação manual: crie dados pelo fluxo do usuário ou via rotas `/__test__/*` do test server.
 

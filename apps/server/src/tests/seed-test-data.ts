@@ -22,6 +22,7 @@ import {
   studentInvitations,
   teacherInvitations,
   Users,
+  userSignatures,
   usuariosBancas,
   type Database,
 } from "../database"
@@ -74,6 +75,7 @@ export const clearTestData = async (db: Database) => {
   await db.delete(sessions)
   await db.delete(Bancas)
   await db.delete(documentos)
+  await db.delete(userSignatures)
   await db.delete(Users)
   await db.delete(Cursos)
 }

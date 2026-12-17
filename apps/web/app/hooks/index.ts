@@ -5,6 +5,7 @@ export * from "./cursos.hooks"
 export * from "./teacher-invitation.hooks"
 export * from "./student-invitation.hooks"
 export * from "./documento.hooks"
+export * from "./assinatura.hooks"
 export * from "./calendar.hooks"
 
 // Re-export existing hooks
