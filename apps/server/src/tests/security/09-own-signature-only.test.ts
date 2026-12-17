@@ -1,8 +1,9 @@
 /**
- * Assinatura da pessoa: dado sensível, só da própria conta.
+ * Assinatura da pessoa: dado sensível.
  *
- * Especificação: cada pessoa grava, lê e remove apenas a própria assinatura.
- * Nem ADMIN nem outro avaliador da mesma banca a recebem, por nenhuma rota.
+ * Especificação: cada pessoa grava, lê e remove a própria assinatura.
+ * ADMIN também grava a de outra pessoa, mas não a lê de volta nem a remove.
+ * Nem ADMIN nem outro avaliador da mesma banca recebem a imagem, por nenhuma rota.
  * O servidor valida tipo (pelo conteúdo) e tamanho.
  */
 import { E2E_ACCOUNTS, E2E_BANCAS, E2E_PASSWORD } from "@tcc/tests"
@@ -80,10 +81,54 @@ describe("segurança: cada pessoa só acessa a própria assinatura", () => {
 
     expect(await read(teacher)).toBeNull()
     expect(await read(admin)).toEqual({ imagem: png("do admin") })
-    for (const method of ["GET", "PUT", "DELETE"] as const) {
-      const body = method === "PUT" ? { imagem: png("x") } : undefined
-      expect((await call(method, admin, body, `/usuario/${userId}/assinatura`)).status).toBe(404)
+  })
+
+  it("admin envia e troca a assinatura de outra pessoa, sem receber a imagem", async () => {
+    const path = `/usuario/${E2E_ACCOUNTS.teacher.id}/assinatura`
+    expect(await (await call("GET", admin, undefined, path)).json()).toEqual({ assinatura: null })
+
+    for (const conteudo of ["enviada pelo admin", "trocada pelo admin"]) {
+      const res = await call("PUT", admin, { imagem: png(conteudo) }, path)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ assinatura: { updatedAt: expect.any(String) } })
+      expect(await read(teacher)).toEqual({ imagem: png(conteudo) })
     }
+
+    expect(await (await call("GET", admin, undefined, path)).json()).toEqual({
+      assinatura: { updatedAt: expect.any(String) },
+    })
+    expect(await read(admin)).toBeNull()
+    expect(await read(teacher2)).toBeNull()
+    expect((await call("DELETE", admin, undefined, path)).status).toBe(404)
+    expect(await read(teacher)).toEqual({ imagem: png("trocada pelo admin") })
+  })
+
+  it("só admin usa a rota da assinatura de outra pessoa", async () => {
+    await call("PUT", teacher, { imagem: png("do teacher") })
+    const path = `/usuario/${E2E_ACCOUNTS.teacher.id}/assinatura`
+    for (const method of ["GET", "PUT"] as const) {
+      const body = method === "PUT" ? { imagem: png("invasora") } : undefined
+      expect((await call(method, undefined, body, path)).status).toBe(401)
+      for (const token of [teacher, teacher2, student]) {
+        expect((await call(method, token, body, path)).status).toBe(403)
+      }
+    }
+    expect(await read(teacher)).toEqual({ imagem: png("do teacher") })
+  })
+
+  it("o envio pelo admin valida imagem, tamanho e destinatário", async () => {
+    const enviar = async (userId: number | string, imagem: string) =>
+      (await call("PUT", admin, { imagem }, `/usuario/${userId}/assinatura`)).status
+    const { id } = E2E_ACCOUNTS.teacher
+
+    expect(await enviar(id, "texto")).toBe(400)
+    expect(await enviar(id, image(JPEG_MAGIC, "image/png", "tipo trocado"))).toBe(400)
+    expect(await enviar(id, png(Buffer.alloc(MAX_SIGNATURE_BYTES)))).toBe(413)
+    expect(await enviar(id, png(Buffer.alloc(5 * 1024 * 1024)))).toBe(413)
+    expect(await enviar("abc", png("x"))).toBe(400)
+    expect(await enviar(999_999, png("x"))).toBe(404)
+    expect(await enviar(E2E_ACCOUNTS.freeStudent.id, png("x"))).toBe(400)
+    expect(await ctx.db.select().from(userSignatures)).toEqual([])
   })
 
   it("não aparece em nenhuma resposta sobre usuários ou bancas", async () => {
@@ -97,6 +142,7 @@ describe("segurança: cada pessoa só acessa a própria assinatura", () => {
       "/usuario/all",
       "/usuario/teachers",
       `/usuario/${id}`,
+      `/usuario/${id}/assinatura`,
       `/usuario/${id}/bancas`,
       `/usuario/${id}/associations`,
       "/banca",

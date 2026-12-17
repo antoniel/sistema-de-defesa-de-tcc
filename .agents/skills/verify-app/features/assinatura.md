@@ -6,11 +6,13 @@ Professores e administradores salvam a imagem da própria assinatura no perfil e
 
 - `assinatura-perfil` envia, mostra, troca e remove a imagem no perfil.
 - `assinatura-pdf` insere a imagem na linha da própria pessoa, no preview e no download.
+- `assinatura-admin` permite ao admin enviar ou trocar a imagem de outra pessoa (exceto alunos), sem ver a que está salva.
 - `assinatura-privada` impede que outra pessoa, inclusive admin, leia ou use a imagem.
 
 ## How to get to it (user POV)
 
 - `/profile`, aba "Meu Perfil", card "Assinatura (opcional)".
+- `/admin/users/:id`, card "Assinatura", como admin.
 - `/banca/:id/documentos`, card "Formulário de Avaliação", opção "Inserir minha assinatura salva".
 
 ## Driving it with Playwright

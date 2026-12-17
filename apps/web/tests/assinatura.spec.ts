@@ -118,6 +118,44 @@ test.describe("Assinatura", () => {
     await expect(asAdmin.getByText(/assinatura/i)).toHaveCount(0)
   })
 
+  test("no celular, o admin envia a assinatura de um professor e só o professor a usa", async ({
+    asAdmin,
+    factory,
+    openAs,
+  }) => {
+    const [aluno, professor] = [await factory.createStudent(), await factory.createTeacher()]
+    const banca = await factory.createBanca({ alunoId: aluno.id, orientadorId: professor.id })
+    await asAdmin.setViewportSize({ width: 390, height: 664 })
+    await visit(asAdmin, `/admin/users/${professor.id}`)
+    await expect(asAdmin.getByText("Esta pessoa ainda não tem assinatura.")).toBeVisible()
+
+    await asAdmin
+      .getByLabel("Imagem da assinatura")
+      .setInputFiles(await drawSignature(asAdmin, { width: 600, height: 200 }))
+    await expect(asAdmin.getByAltText("Assinatura enviada agora")).toBeVisible()
+    await expectNoHorizontalScroll(asAdmin)
+
+    /* Depois de recarregar, o admin sabe que existe, mas não vê a imagem. */
+    await asAdmin.reload()
+    await expect(asAdmin.getByText(/Assinatura salva em/)).toBeVisible()
+    await expect(asAdmin.getByRole("button", { name: "Trocar assinatura" })).toBeVisible()
+    await expect(asAdmin.getByAltText("Assinatura enviada agora")).toHaveCount(0)
+
+    const page = await openAs(professor)
+    await visit(page, "/profile")
+    await expect(page.getByAltText("Sua assinatura salva")).toBeVisible()
+    await visit(page, `/banca/${banca.id}/documentos`)
+    await page.getByRole("checkbox", { name: "Inserir minha assinatura salva" }).check()
+    expect(await countImagesInForm(page)).toBe(1)
+  })
+
+  test("o detalhe de um aluno não oferece envio de assinatura", async ({ asAdmin, factory }) => {
+    const aluno = await factory.createStudent()
+    await visit(asAdmin, `/admin/users/${aluno.id}`)
+    await expect(asAdmin.getByText("Associações em Bancas", { exact: true })).toBeVisible()
+    await expect(asAdmin.getByLabel("Imagem da assinatura")).toHaveCount(0)
+  })
+
   test("o aluno não vê o campo de assinatura no perfil", async ({ asStudent }) => {
     await visit(asStudent, "/profile")
     await expect(asStudent.getByRole("button", { name: "Salvar alterações" })).toBeVisible()

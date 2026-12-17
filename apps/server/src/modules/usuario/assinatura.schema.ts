@@ -11,6 +11,7 @@ export const MAX_SIGNATURE_BODY_BYTES = Math.ceil((MAX_SIGNATURE_BYTES * 4) / 3)
 
 export const SIGNATURE_TOO_LARGE_MESSAGE = "A imagem da assinatura deve ter no máximo 500 KB"
 export const SIGNATURE_INVALID_MESSAGE = "Envie a assinatura como imagem PNG ou JPEG"
+export const SIGNATURE_STUDENT_MESSAGE = "Alunos não têm assinatura no sistema"
 
 export const saveSignatureSchema = z.object({
   /** Data URL: `data:image/png;base64,...` */

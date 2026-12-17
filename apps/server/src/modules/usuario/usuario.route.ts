@@ -6,12 +6,13 @@ import { AppError } from "../../error"
 import { rateLimit } from "../../middleware/rate-limit"
 import { type AppVariables } from "../../types"
 import { checkRole, requireAuth } from "../auth/auth.middleware"
-import { assinaturaRoutes } from "./assinatura.route"
+import { assinaturaAdminRoutes, assinaturaRoutes } from "./assinatura.route"
 import * as schema from "./usuario.schema"
 import * as service from "./usuario.service"
 
 export const usuarioRoutes = new Hono<{ Variables: AppVariables }>()
   .route("/me/assinatura", assinaturaRoutes)
+  .route("/", assinaturaAdminRoutes)
   .get("/me", requireAuth, async (c) => {
     const result = await service.getUserById(c, Number(c.get("jwtPayload").sub))
     if (!result.ok) {

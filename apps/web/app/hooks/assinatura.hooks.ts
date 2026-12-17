@@ -44,6 +44,42 @@ export const useSaveSignature = () => {
   })
 }
 
+/** Para o admin: diz se a pessoa tem assinatura. A API não devolve a imagem. */
+export const useSignatureStatus = (userId: number) => {
+  return useQuery({
+    queryKey: ["signature-status", userId],
+    queryFn: async () => {
+      const response = await apiClient.usuario[":id"].assinatura.$get({ param: { id: String(userId) } })
+      return (await rpcReturn(response)).assinatura
+    },
+  })
+}
+
+/** Envio pelo admin no lugar da pessoa. Devolve a imagem enviada só para conferência na tela. */
+export const useSaveSignatureForUser = (userId: number) => {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const imagem = await prepareSignatureImage(file)
+      const response = await apiClient.usuario[":id"].assinatura.$put({
+        param: { id: String(userId) },
+        json: { imagem },
+      })
+      return { imagem, status: (await rpcReturn(response)).assinatura }
+    },
+    onSuccess: ({ status }) => {
+      queryClient.setQueryData(["signature-status", userId], status)
+      toast({ title: "Assinatura salva", description: "A pessoa já pode inseri-la no Formulário de Avaliação." })
+    },
+    onError: (error) => {
+      toast({ title: "Erro ao salvar assinatura", description: error.message, variant: "destructive" })
+    },
+    gcTime: 0,
+  })
+}
+
 export const useDeleteSignature = () => {
   const { data: user } = useUser()
   const queryClient = useQueryClient()

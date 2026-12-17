@@ -3,6 +3,7 @@ import type { Context } from "hono"
 import { type SelectUserSignature, userSignatures } from "../../database/schema"
 import { type AppResult, err, ok } from "../../result"
 import type { AppVariables } from "../../types"
+import { getUserById } from "./usuario.service"
 import { MAX_SIGNATURE_BYTES } from "./assinatura.schema"
 
 type SignatureMimeType = "image/png" | "image/jpeg"
@@ -39,8 +40,8 @@ const toSignatureResponse = (signature: Pick<SelectUserSignature, "mimeType" | "
 })
 
 /**
- * As três operações agem só sobre a assinatura de quem fez a requisição.
- * O dono vem do `sub` do JWT: não há parâmetro de id, nem para ADMIN.
+ * As operações `*OwnSignature` agem só sobre a assinatura de quem fez a requisição:
+ * o dono vem do `sub` do JWT. A imagem só é devolvida por elas.
  */
 const getOwnerId = (c: Context<{ Variables: AppVariables }>) => Number(c.get("jwtPayload").sub)
 
@@ -61,10 +62,11 @@ export const getOwnSignature = async (
   }
 }
 
-export const saveOwnSignature = async (
+const saveSignature = async (
   c: Context<{ Variables: AppVariables }>,
+  userId: number,
   dataUrl: string,
-): Promise<AppResult<{ imagem: string }, ParseSignatureError | DatabaseError>> => {
+): Promise<AppResult<Omit<SelectUserSignature, "userId">, ParseSignatureError | DatabaseError>> => {
   const parsed = parseSignatureImage(dataUrl)
   if (!parsed.ok) return parsed
 
@@ -77,14 +79,67 @@ export const saveOwnSignature = async (
     await c
       .get("db")
       .insert(userSignatures)
-      .values({ userId: getOwnerId(c), ...signature })
+      .values({ userId, ...signature })
       .onConflictDoUpdate({ target: userSignatures.userId, set: signature })
-    return ok(toSignatureResponse(signature))
+    return ok(signature)
   } catch (error) {
     /* Não logue o erro: a mensagem do driver inclui os parâmetros, ou seja, a imagem. */
-    console.error("Error saving own signature")
+    console.error("Error saving signature")
     return err({ type: "database_error", error })
   }
+}
+
+export const saveOwnSignature = async (
+  c: Context<{ Variables: AppVariables }>,
+  dataUrl: string,
+): Promise<AppResult<{ imagem: string }, ParseSignatureError | DatabaseError>> => {
+  const result = await saveSignature(c, getOwnerId(c), dataUrl)
+  return result.ok ? ok(toSignatureResponse(result.data)) : result
+}
+
+type SignatureOwnerError = { type: "user_not_found" } | { type: "user_cannot_sign" } | DatabaseError
+
+/** Aluno não assina documentos, nem teria onde ver ou remover uma assinatura enviada por outra pessoa. */
+const checkSignatureOwner = async (
+  c: Context<{ Variables: AppVariables }>,
+  userId: number,
+): Promise<AppResult<void, SignatureOwnerError>> => {
+  const user = await getUserById(c, userId)
+  if (!user.ok) return user
+  return user.data.role === "STUDENT" ? err({ type: "user_cannot_sign" }) : ok(undefined)
+}
+
+/** Diz ao ADMIN se a pessoa tem assinatura, sem devolver a imagem. */
+export const getSignatureStatus = async (
+  c: Context<{ Variables: AppVariables }>,
+  userId: number,
+): Promise<AppResult<{ updatedAt: Date } | null, SignatureOwnerError>> => {
+  const owner = await checkSignatureOwner(c, userId)
+  if (!owner.ok) return owner
+  try {
+    const [signature] = await c
+      .get("db")
+      .select({ updatedAt: userSignatures.updatedAt })
+      .from(userSignatures)
+      .where(eq(userSignatures.userId, userId))
+      .limit(1)
+    return ok(signature ?? null)
+  } catch (error) {
+    console.error("Error fetching signature status")
+    return err({ type: "database_error", error })
+  }
+}
+
+/** Envio pelo ADMIN no lugar da pessoa. Também não devolve a imagem. */
+export const saveSignatureForUser = async (
+  c: Context<{ Variables: AppVariables }>,
+  userId: number,
+  dataUrl: string,
+): Promise<AppResult<{ updatedAt: Date }, SignatureOwnerError | ParseSignatureError>> => {
+  const owner = await checkSignatureOwner(c, userId)
+  if (!owner.ok) return owner
+  const result = await saveSignature(c, userId, dataUrl)
+  return result.ok ? ok({ updatedAt: result.data.updatedAt }) : result
 }
 
 export const deleteOwnSignature = async (
