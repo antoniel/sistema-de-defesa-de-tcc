@@ -1,5 +1,6 @@
 "use client"
 
+import { BancaLocal } from "@/components/banca/BancaLocal"
 import { Header } from "@/components/layout/Header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,6 +16,7 @@ import { href, useNavigate } from "react-router"
 import { match } from "ts-pattern"
 
 import { useBancasQueParticipei, useMyDefesas, usePastBancasDefesa, useUpcomingBancasDefesa } from "@/hooks"
+import { cn } from "@/lib/utils"
 import type { Route } from "./+types/_index"
 
 export const meta: Route.MetaFunction = () => [{ title: "SISDEF" }]
@@ -68,27 +70,32 @@ export default function Home() {
             className="w-full sm:w-[400px] self-stretch"
           />
         </div>
-        {!!userQuery.data && <Button onClick={() => navigate("/add-banca")}>Cadastrar Defesa de TCC</Button>}
+        {!!userQuery.data && (
+          <Button className="w-full sm:w-auto" onClick={() => navigate("/add-banca")}>
+            Cadastrar Defesa de TCC
+          </Button>
+        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="flex items-center justify-between mb-4">
-          <TabsList>
-            <TabsTrigger value="all-defenses" data-testid="all-defenses-tab">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <TabsList className="h-11 w-full sm:w-auto sm:self-start lg:h-9">
+            <TabsTrigger value="all-defenses" className={homeTabClassName} data-testid="all-defenses-tab">
               Defesas
             </TabsTrigger>
             {isTeacherOrAdmin && (
               <>
-                <TabsTrigger value="my-defesas" data-testid="my-defesas-tab">
+                <TabsTrigger value="my-defesas" className={homeTabClassName} data-testid="my-defesas-tab">
                   Minhas defesas
                 </TabsTrigger>
-                <TabsTrigger value="my-participations" data-testid="my-participations-tab">
+                <TabsTrigger value="my-participations" className={homeTabClassName} data-testid="my-participations-tab">
                   Participações
                 </TabsTrigger>
               </>
             )}
           </TabsList>
           <div className="flex items-center gap-2 whitespace-nowrap">
+            <CompactSort sortField={sortField} sortOrder={sortOrder} onSort={handleSort} />
             <span className="text-sm text-muted-foreground">Exibir:</span>
             <Select
               value={rowsPerPage.toString()}
@@ -96,7 +103,7 @@ export default function Home() {
                 setRowsPerPage(Number(value))
               }}
             >
-              <SelectTrigger data-testid="rows-per-page" className="w-20">
+              <SelectTrigger data-testid="rows-per-page" className="h-11 w-20 lg:h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -105,7 +112,7 @@ export default function Home() {
                 <SelectItem value="30">30</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-sm text-muted-foreground">linhas</span>
+            <span className="hidden text-sm text-muted-foreground sm:inline">linhas</span>
           </div>
         </div>
         <AllDefensesTab
@@ -224,7 +231,7 @@ function AllDefensesTab(props: AllDefensesTabProps) {
               </div>
             </div>
             {upcomingBancasQuery.data?.meta && (
-              <div data-testid="pagination-upcoming" className="flex items-center justify-between px-4 pt-2">
+              <div data-testid="pagination-upcoming" className="flex flex-col items-center gap-2 px-4 pt-2 sm:flex-row sm:justify-between">
                 <div className="text-sm text-muted-foreground">
                   Exibindo {upcomingData.length} de {upcomingBancasQuery.data.meta.total} resultado
                   {upcomingBancasQuery.data.meta.total !== 1 ? "s" : ""}
@@ -274,7 +281,7 @@ function AllDefensesTab(props: AllDefensesTabProps) {
             </div>
           </div>
           {pastBancasQuery.data?.meta && (
-            <div data-testid="pagination-past" className="flex items-center justify-between px-4 pt-2">
+            <div data-testid="pagination-past" className="flex flex-col items-center gap-2 px-4 pt-2 sm:flex-row sm:justify-between">
               <div className="text-sm text-muted-foreground">
                 Exibindo {pastData.length} de {pastBancasQuery.data.meta.total} resultado
                 {pastBancasQuery.data.meta.total !== 1 ? "s" : ""}
@@ -382,7 +389,7 @@ function MyDefensesTab(props: MyDefensesTabProps) {
             </div>
           </div>
           {meta && (
-            <div className="flex items-center justify-between px-4 pt-2">
+            <div className="flex flex-col items-center gap-2 px-4 pt-2 sm:flex-row sm:justify-between">
               <div className="text-sm text-muted-foreground">
                 Exibindo {upcomingData.length} de {meta.total} resultado
                 {meta.total !== 1 ? "s" : ""}
@@ -429,7 +436,7 @@ function MyDefensesTab(props: MyDefensesTabProps) {
             </div>
           </div>
           {meta && (
-            <div className="flex items-center justify-between px-4 pt-2">
+            <div className="flex flex-col items-center gap-2 px-4 pt-2 sm:flex-row sm:justify-between">
               <div className="text-sm text-muted-foreground">
                 Exibindo {pastData.length} de {meta.total} resultado
                 {meta.total !== 1 ? "s" : ""}
@@ -553,13 +560,66 @@ function MyParticipationsTab(props: MyParticipationsTabProps) {
 }
 
 const columns = [
-  { key: "dataRealizacao", header: "Data", minWidth: "100px", sortable: true },
-  { key: "tituloTrabalho", header: "Título do Trabalho", minWidth: "350px", sortable: true },
-  { key: "autor", header: "Discente", minWidth: "120px", sortable: true },
-  { key: "orientador", header: "Orientador", minWidth: "150px", sortable: true },
-  { key: "curso", header: "Curso", minWidth: "80px", sortable: true },
-  { key: "local", header: "Virtual", minWidth: "200px", sortable: true },
+  { key: "dataRealizacao", header: "Data", className: "hidden lg:table-cell lg:min-w-[100px]", sortable: true },
+  { key: "tituloTrabalho", header: "Título do Trabalho", className: "lg:min-w-[350px]", sortable: true },
+  { key: "autor", header: "Discente", className: "hidden lg:table-cell lg:min-w-[120px]", sortable: true },
+  { key: "orientador", header: "Orientador", className: "hidden lg:table-cell lg:min-w-[150px]", sortable: true },
+  { key: "curso", header: "Curso", className: "hidden lg:table-cell lg:min-w-[80px]", sortable: true },
+  { key: "local", header: "Local", className: "w-28 sm:w-48 lg:w-auto lg:min-w-[120px]", sortable: true },
 ] as const
+
+/* Em telas estreitas as três abas dividem a largura, inclusive em 320px. */
+const homeTabClassName = "h-full flex-1 px-1 sm:flex-none sm:px-3"
+
+function formatBancaDate(date: string | Date) {
+  return new Date(date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" })
+}
+
+/** Colunas que não cabem em telas estreitas, empilhadas sob o título. */
+function CompactBancaInfo({ banca }: { banca: BancaTableItem }) {
+  return (
+    <div className="mt-1 space-y-0.5 text-xs text-muted-foreground lg:hidden">
+      <p>
+        {formatBancaDate(banca.dataRealizacao)} · {banca.curso.sigla}
+      </p>
+      <p>Discente: {banca.autor}</p>
+      <p>Orientador: {banca.orientador.nome}</p>
+    </div>
+  )
+}
+
+/** Ordenação em telas estreitas, onde parte dos cabeçalhos clicáveis fica oculta. */
+function CompactSort(props: { sortField: string; sortOrder: "asc" | "desc"; onSort: (field: string) => void }) {
+  const isAscending = props.sortOrder === "asc"
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
+      <Select value={props.sortField} onValueChange={props.onSort}>
+        <SelectTrigger aria-label="Ordenar por" className="h-11 min-w-0 sm:max-w-56">
+          <SelectValue placeholder="Ordenar" />
+        </SelectTrigger>
+        <SelectContent>
+          {columns.map((col) => (
+            <SelectItem key={col.key} value={col.key}>
+              {col.header}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="h-11 w-11 shrink-0"
+        disabled={!props.sortField}
+        aria-label={isAscending ? "Mudar para ordem decrescente" : "Mudar para ordem crescente"}
+        onClick={() => props.onSort(props.sortField)}
+      >
+        {isAscending ? <ChevronUp /> : <ChevronDown />}
+      </Button>
+    </div>
+  )
+}
 
 function HomeTable(props: {
   data: BancaTableItem[]
@@ -597,8 +657,7 @@ function HomeTable(props: {
           {columns.map((col) => (
             <TableHead
               key={col.key}
-              style={{ minWidth: col.minWidth }}
-              className={col.sortable ? "cursor-pointer select-none hover:bg-muted/50" : ""}
+              className={cn(col.className, col.sortable && "cursor-pointer select-none hover:bg-muted/50")}
               onClick={() => col.sortable && props.onSort(col.key)}
             >
               <div className="flex items-center gap-2">
@@ -618,26 +677,25 @@ function HomeTable(props: {
               className="cursor-pointer hover:bg-muted/50"
             >
               {columns.map((col) => (
-                <TableCell key={`${banca.id}-${col.key}`}>
+                <TableCell key={`${banca.id}-${col.key}`} className={col.className}>
                   {match(col.key)
                     .with("dataRealizacao", () => (
                       <span className="whitespace-nowrap text-xs">
-                        {new Date(banca.dataRealizacao).toLocaleDateString("pt-BR", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "2-digit",
-                        })}
+                        {formatBancaDate(banca.dataRealizacao)}
                       </span>
                     ))
                     .with("tituloTrabalho", () => (
-                      <span className="block" title={banca.tituloTrabalho}>
-                        {truncateText(banca.tituloTrabalho, 80)}
-                      </span>
+                      <>
+                        <span className="block font-medium lg:font-normal" title={banca.tituloTrabalho}>
+                          {truncateText(banca.tituloTrabalho, 80)}
+                        </span>
+                        <CompactBancaInfo banca={banca} />
+                      </>
                     ))
                     .with("autor", () => <span className="whitespace-nowrap">{banca.autor}</span>)
                     .with("orientador", () => <span className="whitespace-nowrap">{banca.orientador.nome}</span>)
                     .with("curso", () => <span className="whitespace-nowrap">{banca.curso.sigla}</span>)
-                    .with("local", () => <span className="whitespace-nowrap">{banca.local}</span>)
+                    .with("local", () => <BancaLocal local={banca.local} />)
                     .otherwise(() => null)}
                 </TableCell>
               ))}
@@ -681,7 +739,7 @@ function TableWithInfo(props: {
         <HomeTable {...props} />
       </div>
       {meta && (
-        <div className="flex items-center justify-between px-4 pt-2">
+        <div className="flex flex-col items-center gap-2 px-4 pt-2 sm:flex-row sm:justify-between">
           <div className="text-sm text-muted-foreground">
             Exibindo {props.data.length} de {meta.total} resultado{meta.total !== 1 ? "s" : ""}
             {props.searchQuery && ` para "${props.searchQuery}"`}

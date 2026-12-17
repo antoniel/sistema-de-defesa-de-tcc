@@ -21,3 +21,12 @@ export async function searchBancas(page: Page, termo: string) {
     await expect(campo).toHaveValue(termo)
   }).toPass({ timeout: 15_000 })
 }
+
+/** Nem a página nem as tabelas podem esconder conteúdo em rolagem lateral. */
+export async function expectNoHorizontalScroll(page: Page) {
+  const excesso = await page.evaluate(() => [
+    document.documentElement.scrollWidth - window.innerWidth,
+    ...Array.from(document.querySelectorAll("table"), (t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0)),
+  ])
+  expect(Math.max(...excesso)).toBeLessThanOrEqual(0)
+}
