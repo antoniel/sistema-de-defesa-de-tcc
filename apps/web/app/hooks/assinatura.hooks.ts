@@ -99,3 +99,21 @@ export const useDeleteSignature = () => {
     },
   })
 }
+
+/** Para o orientador da banca e o admin: assinaturas salvas de todos os membros. */
+export const useBancaSignatures = (bancaId: number, { enabled }: { enabled: boolean }) => {
+  const { data: user } = useUser()
+  return useQuery({
+    /* O id na chave impede que outra conta, no mesmo navegador, receba as imagens do cache. */
+    queryKey: ["banca-signatures", bancaId, user?.id],
+    queryFn: async () => {
+      const response = await apiClient.documentos.assinaturas[":bancaId"].$get({
+        param: { bancaId: String(bancaId) },
+      })
+      return (await rpcReturn(response)).assinaturas
+    },
+    enabled: enabled && !!user,
+    /* Dado sensível: sai da memória quando nenhuma tela o usa. */
+    gcTime: 0,
+  })
+}

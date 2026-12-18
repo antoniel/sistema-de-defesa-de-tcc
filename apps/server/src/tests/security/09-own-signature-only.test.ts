@@ -3,7 +3,8 @@
  *
  * Especificação: cada pessoa grava, lê e remove a própria assinatura.
  * ADMIN também grava a de outra pessoa, mas não a lê de volta nem a remove.
- * Nem ADMIN nem outro avaliador da mesma banca recebem a imagem, por nenhuma rota.
+ * Fora de `/documentos/assinaturas/:bancaId` (ver 10-banca-signatures), nenhuma rota
+ * devolve a imagem a outra pessoa.
  * O servidor valida tipo (pelo conteúdo) e tamanho.
  */
 import { E2E_ACCOUNTS, E2E_BANCAS, E2E_PASSWORD } from "@tcc/tests"

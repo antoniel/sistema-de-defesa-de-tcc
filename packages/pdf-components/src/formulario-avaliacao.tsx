@@ -8,15 +8,15 @@ let a = React as any
 
 interface FormularioAvaliacaoPDFProps {
   bancaInfo: DocumentInfo
-  /** Assinatura de quem gera o documento. Só entra nas linhas em que a pessoa é avaliadora. */
-  assinatura?: { usuarioId: number; imagem: string }
+  /** Assinaturas a inserir. Cada uma só entra na linha em que a pessoa é avaliadora. */
+  assinaturas?: Array<{ usuarioId: number; imagem: string }>
 }
 
 export const fileAvaliadores = (membros: DocumentInfo["membros"] | undefined) => {
   return membros?.filter((m) => m.role !== "aluno" && m.role !== "orientador")
 }
 
-export function FormularioAvaliacaoPDF({ bancaInfo, assinatura }: FormularioAvaliacaoPDFProps) {
+export function FormularioAvaliacaoPDF({ bancaInfo, assinaturas = [] }: FormularioAvaliacaoPDFProps) {
   const defenseDate = new Date(bancaInfo.dataRealizacao).toLocaleDateString("pt-BR")
   const orientador = bancaInfo.membros.find((m) => m.role === "orientador")
   const coorientador = bancaInfo.membros.find((m) => m.role === "coorientador")
@@ -103,20 +103,23 @@ export function FormularioAvaliacaoPDF({ bancaInfo, assinatura }: FormularioAval
               <Text style={styles.signatureHeader}>Assinatura</Text>
             </View>
 
-            {avaliadores.map((avaliador, index) => (
-              <View key={index} style={styles.evaluationRow}>
-                <Text style={styles.evaluatorCell}>Avaliador {index + 1}</Text>
-                <Text style={styles.gradeCell}>{avaliador.nota || ""}</Text>
-                {assinatura?.usuarioId === avaliador.usuario.id ? (
-                  <View style={styles.signatureImageCell}>
-                    {/* Sem cache: a biblioteca manteria a assinatura na memória da página. */}
-                    <Image src={assinatura.imagem} cache={false} style={styles.signatureImage} />
-                  </View>
-                ) : (
-                  <Text style={styles.signatureCell}></Text>
-                )}
-              </View>
-            ))}
+            {avaliadores.map((avaliador, index) => {
+              const assinatura = assinaturas.find((a) => a.usuarioId === avaliador.usuario.id)
+              return (
+                <View key={index} style={styles.evaluationRow}>
+                  <Text style={styles.evaluatorCell}>Avaliador {index + 1}</Text>
+                  <Text style={styles.gradeCell}>{avaliador.nota || ""}</Text>
+                  {assinatura ? (
+                    <View style={styles.signatureImageCell}>
+                      {/* Sem cache: a biblioteca manteria a assinatura na memória da página. */}
+                      <Image src={assinatura.imagem} cache={false} style={styles.signatureImage} />
+                    </View>
+                  ) : (
+                    <Text style={styles.signatureCell}></Text>
+                  )}
+                </View>
+              )
+            })}
 
             <View style={styles.evaluationRow}>
               <Text style={styles.evaluatorCell}>Média</Text>

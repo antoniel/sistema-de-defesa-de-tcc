@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSaveSignatureForUser, useSignatureStatus } from "@/hooks"
 import { SignatureHint, SignaturePreview, SignatureUploadButton } from "./SignatureUpload"
 
-/** O admin envia a assinatura no lugar da pessoa. A imagem já salva não aparece aqui. */
+/** O admin envia a assinatura no lugar da pessoa. A imagem já salva não aparece nesta tela. */
 export function AdminSignatureCard({ userId }: { userId: number }) {
   const statusQuery = useSignatureStatus(userId)
   const saveMutation = useSaveSignatureForUser(userId)
@@ -15,7 +15,8 @@ export function AdminSignatureCard({ userId }: { userId: number }) {
       <CardHeader>
         <CardTitle>Assinatura</CardTitle>
         <CardDescription>
-          Você pode enviar a imagem no lugar desta pessoa. Só ela vê a assinatura salva e pode inseri-la nos documentos.
+          Você pode enviar a imagem no lugar desta pessoa. Ela, os administradores e o orientador das bancas de que
+          ela participa podem inseri-la no Formulário de Avaliação.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

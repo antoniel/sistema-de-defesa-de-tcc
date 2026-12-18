@@ -7,13 +7,14 @@ Professores e administradores salvam a imagem da própria assinatura no perfil e
 - `assinatura-perfil` envia, mostra, troca e remove a imagem no perfil.
 - `assinatura-pdf` insere a imagem na linha da própria pessoa, no preview e no download.
 - `assinatura-admin` permite ao admin enviar ou trocar a imagem de outra pessoa (exceto alunos), sem ver a que está salva.
-- `assinatura-privada` impede que outra pessoa, inclusive admin, leia ou use a imagem.
+- `assinatura-todos` permite ao orientador da banca e ao admin inserir a de todos os membros que a salvaram.
+- `assinatura-privada` impede qualquer outro acesso à imagem de outra pessoa.
 
 ## How to get to it (user POV)
 
 - `/profile`, aba "Meu Perfil", card "Assinatura (opcional)".
 - `/admin/users/:id`, card "Assinatura", como admin.
-- `/banca/:id/documentos`, card "Formulário de Avaliação", opção "Inserir minha assinatura salva".
+- `/banca/:id/documentos`, card "Formulário de Avaliação", opção "Inserir minha assinatura salva" (avaliador) ou "Inserir a assinatura de todos os membros da banca" (orientador e admin).
 
 ## Driving it with Playwright
 
@@ -26,7 +27,7 @@ Preconditions:
 - **Sem a opção.** Baixe o formulário com a opção desmarcada. A coluna Assinatura fica vazia.
 - **Com a opção.** Marque a opção e baixe de novo. A imagem aparece só na linha da pessoa e o layout não se move.
 - **Remover.** Use "Remover" e confirme. A página de documentos passa a mostrar o link para o perfil.
-- **Privacidade.** Rode `apps/server/src/tests/security/09-own-signature-only.test.ts`.
+- **Privacidade.** Rode `09-own-signature-only.test.ts` e `10-banca-signatures.test.ts`, em `apps/server/src/tests/security/`.
 
 ## Gotchas
 

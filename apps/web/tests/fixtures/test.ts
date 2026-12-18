@@ -67,6 +67,8 @@ export interface Factory {
     tituloTrabalho?: string
     linkTrabalho?: string | null
     avaliadorId?: number
+    /** Avaliadores além de `avaliadorId`. */
+    outrosAvaliadorIds?: number[]
     /** Nome do aluno autor — por padrão é derivado do sufixo único. */
     autor?: string
   }): Promise<CreatedBanca>
@@ -159,7 +161,7 @@ export const test = base.extend<E2EFixtures>({
       createStudent: (overrides) => createUser("STUDENT", overrides),
       createTeacher: (overrides) => createUser("TEACHER", overrides),
 
-      async createBanca({ alunoId, orientadorId, cursoId = 1, tituloTrabalho, linkTrabalho, avaliadorId, autor }) {
+      async createBanca({ alunoId, orientadorId, cursoId = 1, tituloTrabalho, linkTrabalho, avaliadorId, outrosAvaliadorIds = [], autor }) {
         const titulo = tituloTrabalho ?? `Banca E2E ${unique}`
         /* O form de edição exige ao menos um avaliador, então a banca criada aqui também tem. */
         const avaliador = avaliadorId ?? E2E_ACCOUNTS.teacher2.id
@@ -181,7 +183,7 @@ export const test = base.extend<E2EFixtures>({
             periodoAcademico: "2026.1",
             modalidade: "remoto",
             visible: true,
-            membros: [{ id: orientadorId }, { id: avaliador }],
+            membros: [orientadorId, avaliador, ...outrosAvaliadorIds].map((membroId) => ({ id: membroId })),
             ...(linkTrabalho === undefined ? {} : { linkTrabalho }),
           },
         })

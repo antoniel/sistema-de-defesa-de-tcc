@@ -29,8 +29,9 @@ export function SignatureCard() {
       <CardHeader>
         <CardTitle>Assinatura (opcional)</CardTitle>
         <CardDescription>
-          Você pode inseri-la no Formulário de Avaliação das bancas em que é avaliador. Só você vê e usa esta
-          imagem. Um administrador pode enviá-la ou trocá-la por você.
+          Você pode inseri-la no Formulário de Avaliação das bancas em que é avaliador. O orientador das bancas
+          de que você participa e os administradores também podem inseri-la. Um administrador pode enviá-la ou
+          trocá-la por você.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

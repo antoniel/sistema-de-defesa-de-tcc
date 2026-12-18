@@ -3,11 +3,12 @@ import { BancaHeader } from "@/components/layout/BancaHeader"
 import { BancaNavigation } from "@/components/layout/BancaNavigation"
 import { Header } from "@/components/layout/Header"
 import { PDFGenerator } from "@/components/pdf/pdf-generator"
+import { AllSignaturesOption } from "@/components/pdf/AllSignaturesOption"
 import { SignatureOption } from "@/components/pdf/SignatureOption"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useBanca, useOwnSignature } from "@/hooks"
+import { useBanca, useBancaSignatures, useOwnSignature } from "@/hooks"
 import { fileAvaliadores, useBancaDocumentInfo } from "@/hooks/documento.hooks"
 import { useToast } from "@/hooks/use-toast"
 import { useSendCeagDeclarationsMutation } from "@/services/authService"
@@ -54,8 +55,19 @@ export default function BancaDocumentosPage() {
   const coorientador = bancaInfo?.membros.find((m) => m.role === "coorientador")
 
   const isEvaluator = !!bancaInfo?.membros.some((m) => m.role !== "aluno" && m.usuario.id === user?.id)
-  const { data: savedSignature } = useOwnSignature({ enabled: isEvaluator })
-  const ownSignature = user && savedSignature ? { usuarioId: user.id, imagem: savedSignature.imagem } : undefined
+  /* O orientador e o admin inserem a assinatura de todos; os demais avaliadores, só a própria. */
+  const canInsertAll = isAdmin || (!!user && bancaInfo?.orientadorId === user.id)
+  const { data: savedSignature } = useOwnSignature({ enabled: isEvaluator && !canInsertAll })
+  const bancaSignaturesQuery = useBancaSignatures(parseInt(id), { enabled: canInsertAll })
+  const availableSignatures = canInsertAll
+    ? (bancaSignaturesQuery.data ?? [])
+    : user && savedSignature
+      ? [{ usuarioId: user.id, imagem: savedSignature.imagem }]
+      : []
+  const formMembers = bancaInfo?.membros.filter((m) => m.role !== "aluno") ?? []
+  const membersWithoutSignature = formMembers
+    .filter((m) => !availableSignatures.some((a) => a.usuarioId === m.usuario.id))
+    .map((m) => m.usuario.nome)
 
   /* Outra conta pode entrar sem recarregar a página: o preview traz a assinatura da anterior. */
   useEffect(() => {
@@ -81,7 +93,7 @@ export default function BancaDocumentosPage() {
       switch (type) {
         case "ata":
           pdfComponent = (
-            <FormularioAvaliacaoPDF bancaInfo={bancaInfo} assinatura={insertSignature ? ownSignature : undefined} />
+            <FormularioAvaliacaoPDF bancaInfo={bancaInfo} assinaturas={insertSignature ? availableSignatures : []} />
           )
           docName = "Formulário de Avaliação"
           break
@@ -235,8 +247,18 @@ export default function BancaDocumentosPage() {
                   <p className="text-sm text-muted-foreground mb-3">
                     Formulário oficial para avaliação do trabalho de conclusão de curso.
                   </p>
-                  {isEvaluator && (
-                    <SignatureOption checked={shouldInsertSignature} onCheckedChange={handleInsertSignatureChange} />
+                  {canInsertAll ? (
+                    <AllSignaturesOption
+                      checked={shouldInsertSignature}
+                      onCheckedChange={handleInsertSignatureChange}
+                      isLoading={bancaSignaturesQuery.isLoading}
+                      isError={bancaSignaturesQuery.isError}
+                      missing={membersWithoutSignature}
+                    />
+                  ) : (
+                    isEvaluator && (
+                      <SignatureOption checked={shouldInsertSignature} onCheckedChange={handleInsertSignatureChange} />
+                    )
                   )}
                   <div className="flex gap-2">
                     <Button
@@ -258,7 +280,7 @@ export default function BancaDocumentosPage() {
                           const pdfComponent = (
                             <FormularioAvaliacaoPDF
                               bancaInfo={bancaInfo}
-                              assinatura={shouldInsertSignature ? ownSignature : undefined}
+                              assinaturas={shouldInsertSignature ? availableSignatures : []}
                             />
                           )
                           const blob = await pdf(pdfComponent).toBlob()

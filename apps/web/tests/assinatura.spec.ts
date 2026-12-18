@@ -101,30 +101,62 @@ test.describe("Assinatura", () => {
     await opcao.check()
     expect(await countImagesInForm(page)).toBe(1)
 
-    /* O orientador é da mesma banca e não tem assinatura: não recebe a do avaliador. */
-    const outra = await openAs(orientador)
-    await visit(outra, `/banca/${banca.id}/documentos`)
-    await expect(outra.getByRole("link", { name: "salve uma imagem no seu perfil" })).toBeVisible()
-    await expect(outra.getByRole("checkbox")).toHaveCount(0)
-    expect(await countImagesInForm(outra)).toBe(0)
+    /* O avaliador só tem a opção da própria assinatura. */
+    await expect(page.getByRole("checkbox", { name: /todos os membros/ })).toHaveCount(0)
   })
 
-  test("o admin que não é avaliador da banca não vê a opção", async ({ asAdmin, factory }) => {
+  test("o orientador insere a assinatura de todos os membros que a salvaram", async ({ factory, openAs }) => {
+    const [aluno, orientador, avaliador, semAssinatura] = [
+      await factory.createStudent(),
+      await factory.createTeacher({ nome: "Orientadora Teste" }),
+      await factory.createTeacher({ nome: "Avaliador Com Assinatura" }),
+      await factory.createTeacher({ nome: "Avaliadora Sem Assinatura" }),
+    ]
+    const banca = await factory.createBanca({
+      alunoId: aluno.id,
+      orientadorId: orientador.id,
+      avaliadorId: avaliador.id,
+      outrosAvaliadorIds: [semAssinatura.id],
+    })
+    await uploadSignature(await openAs(avaliador))
+
+    const page = await openAs(orientador)
+    await uploadSignature(page)
+    await visit(page, `/banca/${banca.id}/documentos`)
+    const opcao = page.getByRole("checkbox", { name: "Inserir a assinatura de todos os membros da banca" })
+    await expect(page.getByText("Sem assinatura salva: Avaliadora Sem Assinatura.")).toBeVisible()
+    await expect(page.getByRole("checkbox", { name: "Inserir minha assinatura salva" })).toHaveCount(0)
+
+    expect(await countImagesInForm(page)).toBe(0)
+    await opcao.check()
+    expect(await countImagesInForm(page)).toBe(2)
+  })
+
+  test("o admin que não é membro também insere a de todos", async ({ asAdmin, factory, openAs }) => {
     const [aluno, orientador] = [await factory.createStudent(), await factory.createTeacher()]
     const banca = await factory.createBanca({ alunoId: aluno.id, orientadorId: orientador.id })
+    await uploadSignature(await openAs(orientador))
     await visit(asAdmin, `/banca/${banca.id}/documentos`)
 
-    await expect(asAdmin.getByRole("heading", { name: "Formulário de Avaliação" })).toBeVisible()
-    await expect(asAdmin.getByText(/assinatura/i)).toHaveCount(0)
+    await asAdmin.getByRole("checkbox", { name: "Inserir a assinatura de todos os membros da banca" }).check()
+    expect(await countImagesInForm(asAdmin)).toBe(1)
   })
 
-  test("no celular, o admin envia a assinatura de um professor e só o professor a usa", async ({
+  test("no celular, o admin envia a assinatura de um professor e o professor a usa", async ({
     asAdmin,
     factory,
     openAs,
   }) => {
-    const [aluno, professor] = [await factory.createStudent(), await factory.createTeacher()]
-    const banca = await factory.createBanca({ alunoId: aluno.id, orientadorId: professor.id })
+    const [aluno, orientador, professor] = [
+      await factory.createStudent(),
+      await factory.createTeacher(),
+      await factory.createTeacher(),
+    ]
+    const banca = await factory.createBanca({
+      alunoId: aluno.id,
+      orientadorId: orientador.id,
+      avaliadorId: professor.id,
+    })
     await asAdmin.setViewportSize({ width: 390, height: 664 })
     await visit(asAdmin, `/admin/users/${professor.id}`)
     await expect(asAdmin.getByText("Esta pessoa ainda não tem assinatura.")).toBeVisible()

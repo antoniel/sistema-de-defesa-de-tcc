@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm"
+import { and, eq, inArray, ne } from "drizzle-orm"
 import type { Context } from "hono"
-import { type SelectUserSignature, userSignatures } from "../../database/schema"
+import { Bancas, type SelectUserSignature, userSignatures, usuariosBancas } from "../../database/schema"
 import { type AppResult, err, ok } from "../../result"
 import type { AppVariables } from "../../types"
 import { getUserById } from "./usuario.service"
@@ -150,6 +150,47 @@ export const deleteOwnSignature = async (
     return ok(undefined)
   } catch (error) {
     console.error("Error deleting own signature")
+    return err({ type: "database_error", error })
+  }
+}
+
+type BancaSignaturesError = { type: "banca_not_found" } | { type: "access_denied" } | DatabaseError
+
+/**
+ * Assinaturas salvas de todos os membros da banca (exceto o aluno), para o Formulário de Avaliação.
+ * Só o orientador da banca e ADMIN: ao salvar a assinatura, a pessoa aceita que eles a insiram.
+ */
+export const getBancaSignatures = async (
+  c: Context<{ Variables: AppVariables }>,
+  bancaId: number,
+): Promise<AppResult<Array<{ usuarioId: number; imagem: string }>, BancaSignaturesError>> => {
+  const db = c.get("db")
+  const callerId = getOwnerId(c)
+  try {
+    const [banca] = await db
+      .select({ orientadorId: Bancas.orientadorId })
+      .from(Bancas)
+      .where(eq(Bancas.id, bancaId))
+      .limit(1)
+    if (!banca) return err({ type: "banca_not_found" })
+
+    const caller = await getUserById(c, callerId)
+    if (!caller.ok) {
+      return caller.error.type === "database_error" ? err(caller.error) : err({ type: "access_denied" })
+    }
+    if (caller.data.role !== "ADMIN" && banca.orientadorId !== callerId) return err({ type: "access_denied" })
+
+    const members = db
+      .select({ usuarioId: usuariosBancas.usuarioId })
+      .from(usuariosBancas)
+      .where(and(eq(usuariosBancas.bancaId, bancaId), ne(usuariosBancas.role, "aluno")))
+    const signatures = await db
+      .select({ usuarioId: userSignatures.userId, mimeType: userSignatures.mimeType, imageBase64: userSignatures.imageBase64 })
+      .from(userSignatures)
+      .where(inArray(userSignatures.userId, members))
+    return ok(signatures.map(({ usuarioId, ...signature }) => ({ usuarioId, ...toSignatureResponse(signature) })))
+  } catch (error) {
+    console.error("Error fetching banca signatures")
     return err({ type: "database_error", error })
   }
 }

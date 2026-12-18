@@ -5,6 +5,7 @@ import { z } from "zod"
 import { AppError } from "../../error"
 import type { AppVariables } from "../../types"
 import { checkRole } from "../auth/auth.middleware"
+import { getBancaSignatures } from "../usuario/assinatura.service"
 import { getBancaDocumentInfo, sendCeagDeclarations } from "./documento.service"
 
 const sendCeagDeclarationsSchema = z.object({
@@ -15,6 +16,23 @@ const sendCeagDeclarationsSchema = z.object({
 })
 
 export const documentoRoutes = new Hono<{ Variables: AppVariables }>()
+  .get(
+    "/assinaturas/:bancaId",
+    checkRole(["TEACHER", "ADMIN"]),
+    validator("param", z.object({ bancaId: z.coerce.number().int().positive() })),
+    async (c) => {
+      const result = await getBancaSignatures(c, c.req.valid("param").bancaId)
+      if (!result.ok) {
+        throw match(result.error)
+          .with({ type: "banca_not_found" }, () => new AppError(404, "Banca não encontrada"))
+          .with({ type: "access_denied" }, () => new AppError(403, "Só o orientador da banca ou um administrador insere as assinaturas"))
+          .with({ type: "database_error" }, () => new AppError(500, "Erro ao buscar assinaturas"))
+          .exhaustive()
+      }
+      c.header("Cache-Control", "no-store")
+      return c.json({ assinaturas: result.data })
+    }
+  )
   .get(
     "/info/:bancaId",
     checkRole(["TEACHER", "ADMIN"]),

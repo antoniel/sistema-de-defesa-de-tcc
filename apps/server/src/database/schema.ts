@@ -24,7 +24,8 @@ export type SelectUser = typeof Users.$inferSelect
  * ⚠️ Fica FORA de `usuario` de propósito: várias queries relacionais usam
  * `usuario: true` e devolvem a linha inteira. Não crie relação Drizzle com `Users`
  * nem devolva `imageBase64` por um id vindo da requisição — só pelo `sub` do JWT.
- * ADMIN pode gravar a de outra pessoa, mas não a lê de volta.
+ * ADMIN pode gravar a de outra pessoa. ADMIN e o orientador da banca recebem as
+ * imagens dos membros só por `/documentos/assinaturas/:bancaId`.
  */
 export const userSignatures = pgTable("usuario_assinatura", {
   userId: integer("id_usuario")
